@@ -62,9 +62,18 @@ int CWindow::execute()
     SDL_Event event;
     bool l_loop(true);
     bool l_render(true);
+    // Re-render the first few frames: on fbdev-style double-buffered targets a
+    // single startup flip can land on a page that the previous app (or the
+    // launcher handing off to us) still overwrites, leaving a stale screen
+    // until the next input-triggered render.
+    int l_warmup(8);
     // Main loop
     while (l_loop)
     {
+        if (l_warmup > 0) {
+            --l_warmup;
+            l_render = true;
+        }
         // Handle key press
         while (SDL_PollEvent(&event))
         {
@@ -91,6 +100,7 @@ int CWindow::execute()
                     }
                     if (m_retVal) l_loop = false;
                     break;
+#ifndef IGNORE_KEYDOWN
                 case SDL_KEYDOWN: {
                     //printf("key:%d\n",event.button.button); fflush(stdout);
                     SDL_utils::setMouseCursorEnabled(false);
@@ -102,6 +112,7 @@ int CWindow::execute()
                     if (m_retVal) l_loop = false;
                     break;
                 }
+#endif
                 case SDL_JOYBUTTONDOWN: {
                     //printf("joy:%d\n",event.jbutton.button); fflush(stdout);
                     SDL_utils::setMouseCursorEnabled(false);
@@ -130,10 +141,12 @@ int CWindow::execute()
                 }
                 case SDL_QUIT: return m_retVal;
 #ifdef USE_SDL2
+#ifndef IGNORE_TEXTINPUT
                 case SDL_TEXTINPUT:
                 case SDL_TEXTEDITING:
                     l_render = textInput(event) || l_render;
                     break;
+#endif
                 case SDL_MOUSEWHEEL:
                     SDL_utils::setMouseCursorEnabled(true);
                     l_render
